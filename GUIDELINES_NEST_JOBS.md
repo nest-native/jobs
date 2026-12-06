@@ -284,6 +284,17 @@ timers cannot give a multi-instance deployment.
   in-process, mysql mock-db) plus gated real-MySQL and real-Postgres
   integration specs (`JOBS_MYSQL_URL`, `JOBS_POSTGRES_URL`), which carry the
   concurrency and connection-loss specs.
+- **A gated spec that skips in CI is a failure, not a pass.** The gated specs
+  skip when their variable is unset, so `npm test`, forks and laptops without
+  Docker stay green. CI must never run them through `npm run
+  test:integration`, which reports a run where every suite skipped as green:
+  the `integration` job runs `npm run test:integration:strict`
+  (`scripts/run-integration-strict.mjs`), which reads a TAP copy of the run and
+  fails on zero tests or on any skipped or todo test or suite, naming them, and
+  `test:full` does the same locally. Every job that provides a database sets
+  both `JOBS_MYSQL_URL` and `JOBS_POSTGRES_URL` on the step that runs the
+  strict runner; a new gated spec, or a new variable that gates one, goes into
+  that job and that step in the same PR.
 
 ### 5. Security Review Requirements (MANDATORY)
 - Every PR includes an explicit supply-chain + application-security pass.
@@ -358,11 +369,13 @@ box.
   (MySQL on `127.0.0.1:33063`, Postgres on `127.0.0.1:54323`). Needs Docker.
 - `npm run test:full` — the hermetic suite plus the gated MySQL and Postgres
   round-trip specs against those containers (`JOBS_MYSQL_URL` and
-  `JOBS_POSTGRES_URL` are set inline to the compose URLs).
+  `JOBS_POSTGRES_URL` are set inline to the compose URLs), through the strict
+  runner, so it fails if any gated spec skipped.
 - `npm run infra:down` — removes the containers and their volumes.
 - Using your own databases instead: export `JOBS_MYSQL_URL` and/or
   `JOBS_POSTGRES_URL` and run `npm run test:integration` — each spec gates
-  purely on its env var.
+  purely on its env var, and skips without it. With both set,
+  `npm run test:integration:strict` is what CI runs: it fails on any skip.
 
 **AI agents working on this repo**: when Docker is available, run
 `npm run infra:up && npm run test:full` before opening a PR that touches

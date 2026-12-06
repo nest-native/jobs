@@ -215,7 +215,10 @@ jobs:
     # real-Postgres round-trip specs (test/integration), which skip everywhere
     # else because JOBS_MYSQL_URL / JOBS_POSTGRES_URL are unset. The main suite
     # stays hermetic. PGlite, the hermetic Postgres, is a single connection, so
-    # only this job shows what concurrent claims do on Postgres.
+    # only this job shows what concurrent claims do on Postgres. This job runs
+    # them through test:integration:strict, which fails if any spec or suite
+    # did not run, so a URL that never reaches the process cannot pass as
+    # green.
     services:
       mysql:
         image: mysql:8.4
@@ -252,8 +255,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run the gated MySQL and Postgres round-trips
-        run: npm run test:integration
+      - name: Run the gated MySQL and Postgres round-trips (fails on any skip)
+        run: npm run test:integration:strict
         env:
           JOBS_MYSQL_URL: mysql://root:jobs-ci-password@127.0.0.1:3306/jobs
           JOBS_POSTGRES_URL: postgres://jobs:jobs-ci-password@127.0.0.1:5432/jobs
