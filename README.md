@@ -140,7 +140,8 @@ contribute, and forks work without Docker):
 
 - **Full mode** — `npm run infra:up && npm run test:full` runs the gated
   MySQL and Postgres round-trip specs against disposable Docker containers
-  (`compose.yaml`); `npm run infra:down` cleans up.
+  (`compose.yaml`), and fails if any of them skipped; `npm run infra:down`
+  cleans up.
 - **Mutation testing** — `npm run test:mutation` (incremental Stryker run;
   `test:mutation:full` re-tests everything). Scope with `STRYKER_MUTATE`,
   include the gated MySQL and Postgres specs with `STRYKER_WITH_INFRA=1`. Never runs in CI.

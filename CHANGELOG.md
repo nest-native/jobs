@@ -8,6 +8,15 @@ package release is useful for users.
 
 ## Unreleased
 
+- **CI: the real-backend job fails when a gated spec skips.** The MySQL and
+  Postgres round-trips skip themselves without `JOBS_MYSQL_URL` /
+  `JOBS_POSTGRES_URL`, and the `integration` job passed even when every suite
+  skipped. It now runs `npm run test:integration:strict`
+  (`scripts/run-integration-strict.mjs`), which fails on any skipped or todo
+  test or suite and on an empty run, and names what did not run; `test:full`
+  uses it too. `npm test` and `npm run test:integration` still skip without a
+  database. No package change.
+
 ## 0.6.0
 
 - **croner 11: schedules in a timezone with daylight saving time fire as
