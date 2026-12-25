@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
 import { EventEmitter } from 'node:events';
-import { before, beforeEach, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import { Logger } from '@nestjs/common';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
@@ -38,18 +38,17 @@ const cfg = { ...DEFAULT_RUNNER_CONFIG, batchSize: 10, stuckTimeoutMs: 1_000 };
 const jobStore = new PostgresJobStore();
 const scheduleStore = new PostgresScheduleStore();
 
-before(() => {
+// Starting a PGlite takes far longer than a test: start one, and empty it between tests.
+before(async () => {
   assert.ok(PGlite, 'pglite must be installed for the postgres store suite');
+  pglite = new PGlite();
+  await pglite.exec(DDL);
+  db = drizzle(pglite);
 });
 
-beforeEach(async () => {
-  pglite = new PGlite();
-  db = drizzle(pglite);
-  for (const stmt of DDL.split(';')) {
-    const trimmed = stmt.trim();
-    if (trimmed) await db.execute(trimmed);
-  }
-});
+beforeEach(() => pglite.exec('TRUNCATE jobs, job_schedules'));
+
+after(() => pglite.close());
 
 /**
  * A node-postgres Pool as the stores see it (`connect()` and `totalCount`),

@@ -6,7 +6,25 @@ const { spawn } = require('node:child_process');
 
 const root = process.cwd();
 const outputPath = path.join(root, 'test-results.json');
-const child = spawn(process.execPath, [path.join(root, 'scripts', 'load-node-tests.cjs')], {
+const testDirectory = path.join(root, 'packages', 'jobs', 'test');
+const specs = fs
+  .readdirSync(testDirectory)
+  .filter(file => file.endsWith('.spec.ts'))
+  .sort()
+  .map(file => path.join(testDirectory, file));
+
+// `--test` runs each file in its own process, as `npm test` does. Loaded into
+// one process, a file's top-level hooks would run around every other file's tests.
+const nodeArguments = [
+  '--require',
+  'ts-node/register',
+  '--require',
+  'reflect-metadata',
+  '--test',
+  '--test-reporter=spec',
+  ...specs,
+];
+const child = spawn(process.execPath, nodeArguments, {
   cwd: root,
   env: {
     ...process.env,

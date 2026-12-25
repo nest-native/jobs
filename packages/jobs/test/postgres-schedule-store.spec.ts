@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
-import { beforeEach, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { eq } from 'drizzle-orm';
@@ -36,16 +36,22 @@ type Db = PgliteDatabase<Record<string, never>>;
 const PAST = '2020-01-01T00:00:00.000Z';
 const FUTURE = '2999-01-01T00:00:00.000Z';
 
+let pglite: PGlite;
 let db: Db;
 const store = new PostgresScheduleStore();
 const jobStore = new PostgresJobStore();
 const service = () => new JobSchedulesService(db, store);
 
-beforeEach(async () => {
-  const pglite = new PGlite();
+// Starting a PGlite takes far longer than a test: start one, and empty it between tests.
+before(async () => {
+  pglite = new PGlite();
   await pglite.exec(DDL);
   db = drizzle(pglite);
 });
+
+beforeEach(() => pglite.exec('TRUNCATE jobs, job_schedules'));
+
+after(() => pglite.close());
 
 const rewind = (name: string, to = PAST) =>
   db.update(jobSchedules).set({ nextRunAt: to }).where(eq(jobSchedules.name, name));
