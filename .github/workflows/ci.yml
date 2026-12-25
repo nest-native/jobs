@@ -261,79 +261,77 @@ jobs:
           JOBS_MYSQL_URL: mysql://root:jobs-ci-password@127.0.0.1:3306/jobs
           JOBS_POSTGRES_URL: postgres://jobs:jobs-ci-password@127.0.0.1:5432/jobs
 
-  better-sqlite3-latest-major:
-    name: better-sqlite3 13 compatibility (Node 22)
+  better-sqlite3-floor:
+    name: better-sqlite3 11 compatibility (Node 22)
     runs-on: ubuntu-latest
-    # The published peer range allows better-sqlite3 ^11 || ^12 || ^13 while the
-    # devDependency is still on 12.x: 13 requires Node >=22, which kept it out
-    # until the Node 20 sunset (#29), and the bump to 13 is a separate dependabot
-    # PR (#26). Until that lands, this leg is what makes the v13 end of the range
-    # a tested claim rather than an assumption.
+    # The published peer range allows better-sqlite3 ^11 || ^12 || ^13. The
+    # devDependency is on 13.x, so every other job tests that end; this leg
+    # installs the oldest supported major and re-runs the suite on it.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
-      - name: Install with better-sqlite3 13
+      - name: Install with better-sqlite3 11
         run: |
-          npm install --no-save --workspace-root better-sqlite3@^13.0.0
-          node -e "console.log('better-sqlite3', require('better-sqlite3/package.json').version)"
+          npm install --no-save --workspace-root better-sqlite3@^11.0.0
+          node -e "const { version } = require('better-sqlite3/package.json'); console.log('better-sqlite3', version); if (!version.startsWith('11.')) process.exit(1)"
 
-      - name: Run the suite against better-sqlite3 13
+      - name: Run the suite against better-sqlite3 11
         run: npm test
 
-  nestjs-cls-latest-major:
-    name: nestjs-cls 7 / transactional 4 compatibility (Node 22)
+  nestjs-cls-previous-major:
+    name: nestjs-cls 6 / transactional 3 compatibility (Node 22)
     runs-on: ubuntu-latest
     # The published peer range allows @nestjs-cls/transactional ^3 || ^4. The
-    # devDependencies stay on transactional 3 / nestjs-cls 6, which most apps
-    # still run; this leg resolves the 4.x set (transactional 4 needs
-    # nestjs-cls 7 and the Drizzle adapter 2) and runs the suite, the package
-    # build and the sample matrix on it, so the 4.x end of the range is a
-    # tested claim.
+    # devDependencies are on transactional 4, nestjs-cls 7 and the Drizzle
+    # adapter 2; this leg resolves the previous set (transactional 3 needs
+    # nestjs-cls 6 and the adapter 1) and runs the suite, the package build and
+    # the sample matrix on it, so the 3.x end of the range is a tested claim.
     #
-    # It resolves fresh from a throwaway checkout, like the NestJS legs below:
-    # the sample's hoisted Drizzle adapter 1.x peers transactional 3, so the set
-    # cannot be layered over the lockfile, and a root-only install would leave
-    # the sample on nested 3.x copies. Nothing is written back.
+    # It resolves fresh from a throwaway checkout: the adapters peer on their
+    # own transactional major, so the set cannot be layered over the lockfile,
+    # and a root-only install would leave the sample on nested 4.x copies.
+    # Nothing is written back.
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
-      - name: Resolve the tree against nestjs-cls 7 / transactional 4 (this job only, never saved)
+      - name: Resolve the tree against nestjs-cls 6 / transactional 3 (this job only, never saved)
         run: |
           rm package-lock.json
           npm install --no-save --workspaces --include-workspace-root \
-            "nestjs-cls@^7.0.0" \
-            "@nestjs-cls/transactional@^4.0.0" \
-            "@nestjs-cls/transactional-adapter-drizzle-orm@^2.0.0"
+            "nestjs-cls@^6.3.0" \
+            "@nestjs-cls/transactional@^3.3.0" \
+            "@nestjs-cls/transactional-adapter-drizzle-orm@^1.5.0"
 
-      - name: Prove every workspace resolves the 4.x set
+      - name: Prove every workspace resolves the 3.x set
         run: >-
           node scripts/check-nestjs-resolution.mjs
-          nestjs-cls@^7.0.0
-          @nestjs-cls/transactional@^4.0.0
-          @nestjs-cls/transactional-adapter-drizzle-orm@^2.0.0
+          nestjs-cls@^6.3.0
+          @nestjs-cls/transactional@^3.3.0
+          @nestjs-cls/transactional-adapter-drizzle-orm@^1.5.0
 
-      - name: Run the suite against the 4.x set
+      - name: Run the suite against the 3.x set
         run: npm test
 
-      - name: Build the package against the 4.x set
+      - name: Build the package against the 3.x set
         run: npm run build --workspace @nest-native/jobs
 
-      - name: Run the sample matrix against the 4.x set
+      - name: Run the sample matrix against the 3.x set
         run: npm run ci:sample
 
   nestjs-compat:
     name: NestJS ${{ matrix.nest.label }} compatibility (Node 22)
     runs-on: ubuntu-latest
     # The published peer range is @nestjs/common and @nestjs/core ^11 || ^12.
-    # The devDependencies and the lockfile every other job installs stay on
-    # the 11.x in the middle of that range, so this matrix is what makes its
-    # two ENDS tested claims: each leg installs one end on top of the lockfile
+    # The devDependencies and
+    # the lockfile every other job installs are on 12.x, so this matrix is what
+    # keeps the older end of the range a tested claim: each leg installs one
+    # older 11.x on top of the lockfile
     # with --no-save and runs the suite, the package build and the sample
     # matrix against it.
     #
@@ -351,12 +349,11 @@ jobs:
     #   is printed for diagnosis only. npm prints `ERESOLVE overriding peer
     #   dependency` and exits 0 both for a real override and for transitional
     #   states that end coherent — replacing @nestjs/* under the nestjs-cls
-    #   line, whose peers admit both majors, produces a batch on the 12 leg.
-    # The nestjs-cls line is not named here: the lockfile's 6.3.0 /
-    # transactional 3.3.0 / adapter 1.5.0 peer `>= 10 < 13`, so they serve
-    # both ends unchanged, and the check verifies that.
+    #   line, whose peers admit both majors, produces a batch.
+    # The nestjs-cls line is not named here: the lockfile's nestjs-cls 7 set
+    # peers on NestJS 11 too, and the check verifies that.
     # Node is not a dimension here on purpose: 22 floats to a current 22.x,
-    # which is what require(esm) on the 12 end needs (>=22.12), and the build
+    # which is what require(esm) needs in the jobs on 12 (>=22.12), and the build
     # job already covers 24.
     strategy:
       fail-fast: false
@@ -367,8 +364,9 @@ jobs:
           # added by a later 11.x. Pinned exactly so a downgrade that silently
           # no-ops cannot pass as a floor run.
           - { label: '11 floor', spec: '11.0.0' }
-          # ^12.0.0 floats, so a new 12.x patch is tested on the next run.
-          - { label: '12', spec: '^12.0.0' }
+          # The newest 11.x: most NestJS applications still run this line, and
+          # it floats, so a new 11.x patch is tested on the next run.
+          - { label: '11 latest', spec: '^11.0.0' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
