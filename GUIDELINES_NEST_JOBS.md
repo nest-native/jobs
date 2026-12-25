@@ -351,7 +351,7 @@ timers cannot give a multi-instance deployment.
 - When bumping `packages/jobs/package.json` version, update every
   `sample/*/package.json` `@nest-native/jobs` pin to the exact version, run
   `npm install`, and `npm run release:check`. Publish via a `vX.Y.Z` tag →
-  `release.yml` (provenance + the `NPM_TOKEN` secret).
+  `release.yml` (npm trusted publishing, with provenance).
 - After publishing, `release.yml` waits until the registry serves the new
   version, then runs `npm run release:check:published`. The published check
   and the packed one (`release:check:consumer`) run the same consumer smoke,
