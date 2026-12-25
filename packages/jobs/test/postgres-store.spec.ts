@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { strict as assert } from 'node:assert';
-import { before, beforeEach, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { eq } from 'drizzle-orm';
@@ -21,6 +21,7 @@ CREATE UNIQUE INDEX jobs_name_unique_key_unique ON jobs (name, unique_key);
 CREATE INDEX jobs_status_available_idx ON jobs (status, available_at);
 `;
 
+let client: PGlite;
 let db: PgliteDatabase<Record<string, never>>;
 const cfg = { ...DEFAULT_RUNNER_CONFIG, batchSize: 10, stuckTimeoutMs: 1_000 };
 const store = new PostgresJobStore();
@@ -37,19 +38,18 @@ async function claim(row: JobRow, workerInstanceId = cfg.workerInstanceId): Prom
   return { id: mine.id, claimedBy: mine.claimedBy!, claimedAt: mine.claimedAt! };
 }
 
-before(() => {
+// Starting a PGlite takes far longer than a test: start one, and empty it between tests.
+before(async () => {
   // Surface a clear message if the optional native dep failed to load.
   assert.ok(PGlite, 'pglite must be installed for the postgres store suite');
+  client = new PGlite();
+  await client.exec(DDL);
+  db = drizzle(client);
 });
 
-beforeEach(async () => {
-  const client = new PGlite();
-  db = drizzle(client);
-  for (const stmt of DDL.split(';')) {
-    const trimmed = stmt.trim();
-    if (trimmed) await db.execute(trimmed);
-  }
-});
+beforeEach(() => client.exec('TRUNCATE jobs'));
+
+after(() => client.close());
 
 describe('PostgresJobStore enqueue', () => {
   test('inserts a pending row (await) and stores a jsonb payload', async () => {
