@@ -93,23 +93,23 @@ timers cannot give a multi-instance deployment.
   `better-sqlite3` `11.x`/`12.x`/`13.x`, MySQL `8.0.1+` (for `SKIP LOCKED`;
   with binary logging on, `binlog_format` ROW or MIXED).
   **Peer majors are widened, never swapped**: the devDependency stays on the
-  newest major that still installs on the OLDEST supported Node, and a
-  dedicated CI leg exercises the newest supported major so both ends of the
-  range are tested rather than assumed. A dependabot PR that bumps such a
+  newest major that still installs on the OLDEST supported Node, and a dedicated
+  CI leg exercises the other end so both ends of the range are tested rather
+  than assumed. A dependabot PR that bumps such a
   devDependency past that line is declined — merging it would silently drop a
   supported Node. `better-sqlite3` is the worked example: 13 requires Node
-  `>=22`, which kept the devDependency on 12.x until the Node 20 sunset (#29);
-  the bump to 13 is a separate dependabot PR (#26), and until it lands the
-  `better-sqlite3-latest-major` CI leg is what tests the 13 end.
+  `>=22`, which kept the devDependency on 12.x until after the Node 20 sunset
+  (#29). It is on 13 now, and the `better-sqlite3-floor` CI leg tests 11. The
+  `nestjs-cls-previous-major` leg does the same for `nestjs-cls` 6 with
+  `@nestjs-cls/transactional` 3.
 - **NestJS 12 (peer `^11.0.0 || ^12.0.0`) follows the same recipe.** The
-  devDependencies and the lockfile stay on an 11.x in the middle of the range
-  — that is what `npm ci` and the default suite test — and the `nestjs-compat`
-  CI matrix makes the two *ends* tested claims: one entry per end installs it
-  on top of the lockfile with `npm install --no-save --workspaces
+  devDependencies and the lockfile are on 12.x — that is what `npm ci` and the
+  default suite test — and the `nestjs-compat` CI matrix keeps NestJS 11 a
+  tested claim: each entry installs one 11.x on top of the lockfile with `npm install --no-save --workspaces
   --include-workspace-root` and re-runs the suite AND the samples. The
   `11 floor` entry pins `11.0.0` exactly, with the reason next to the pin
   (this package imports `@nestjs/*` roots only and uses nothing 11.x-added);
-  the `12` entry floats on `^12.0.0`. A floor is an install-graph fact, not a
+  the `11 latest` entry floats on `^11.0.0`. A floor is an install-graph fact, not a
   source fact — sibling `@nestjs/*` packages carry their own peer lines
   (`@nestjs/platform-fastify` 11.0.0 and 11.0.1 shipped peering `^10`; every
   `@nestjs/swagger@11.x` peers `common ^11.0.1`), so a repo that declares one
@@ -120,14 +120,14 @@ timers cannot give a multi-instance deployment.
   load-bearing, each learned by watching a naive version pass for the wrong
   reason:
   - `--workspaces --include-workspace-root`, not `--workspace-root`. With the
-    latter npm satisfies each workspace's own `^11` range by nesting an 11
+    latter npm satisfies each workspace's own `^12` range by nesting a 12
     copy under `packages/jobs/node_modules` and
     `sample/00-showcase/node_modules`, so the suite and the sample run against
-    11 while the root reports the leg's version.
+    12 while the root reports the leg's version.
   - `scripts/check-nestjs-resolution.mjs <spec>` runs before the leg tests
     anything and is the gate: it requires the *exact* pinned version from
     inside every workspace (a downgrade that silently no-ops leaves the
-    lockfile's 11.x in place, and "still 11" passes a major check), fails on
+    lockfile's version in place), fails on
     nested copies, and checks every peer range in the NestJS ecosystem —
     every installed package at any depth that is `@nestjs/*` or peers on
     one, this package's own published ranges included — against the tree the
@@ -138,17 +138,16 @@ timers cannot give a multi-instance deployment.
     nor `--strict-peer-deps` reports afterwards — and grepping the install
     log for that warning is not a gate either, because npm also prints it for
     transitional states that end coherent (replacing `@nestjs/*` under the
-    `nestjs-cls` line, whose peers admit both majors, prints a batch on the
-    12 leg for a tree the check then proves clean). Nothing here may
+    `nestjs-cls` line, whose peers admit both majors, prints a batch for a tree the check then proves clean). Nothing here may
     `require('@nestjs/<pkg>/package.json')` to read a version: the 12 exports
     map routes `./*` to `./*.js` and that call throws.
   - The `nestjs-cls` family carries its own `@nestjs/core` peer range and
     admits 12 only from `nestjs-cls` 6.3.0 / `@nestjs-cls/transactional`
     3.3.0 / `@nestjs-cls/transactional-adapter-drizzle-orm` 1.5.0 (all
     released 2026-09-04); earlier minors declare `>= 10 < 12` and npm
-    ERESOLVEs. The devDependencies sit on those minors, whose `>= 10 < 13`
-    serves both ends unchanged, so the overlay does not name them and the
-    check verifies their peers on both legs. A consumer on 12 needs them too
+    ERESOLVEs. The devDependencies are on the `nestjs-cls` 7 set, whose
+    peers admit NestJS 11 too, so the overlay does not name them and the check
+    verifies their peers on both legs. A consumer on 12 needs them too
     (the README compatibility table says so). Never hide such a conflict with
     `--legacy-peer-deps` — a leg that needs it is reporting an unsupported
     combination, not a flaky install.
@@ -177,17 +176,16 @@ timers cannot give a multi-instance deployment.
   `>=22.12` would be a floor change for NestJS 11 users and is a separate
   decision, not part of widening the peer range. NestJS 12's own `engines`
   says `>= 20` and does not enforce any of this; the qualifier is ours.
-- **The default major flips on a trigger, not per PR.** The devDependencies
-  and the lockfile move from 11 to 12 when either NestJS 12 exceeds 50% of
-  `@nestjs/core`'s weekly downloads or NestJS 11 stops receiving patches,
-  whichever comes first. Read the split from
-  `https://api.npmjs.org/versions/@nestjs%2Fcore/last-week` (on 2026-09-12:
-  11 at 71%, 10 at 19%, 12 at 5%). NestJS has no LTS; the previous major has
-  received patches for roughly a year after the next one shipped. Flipping
-  means the `12` matrix entry becomes the default install, the `11 floor`
-  entry stays, and the standing grouped dependabot PR for the peer set is
-  merged. Until then that PR stays open as the signal that the upgrade is one
-  merge away — a green run is not a reason to merge it.
+- **The default install is on NestJS 12 since 2026-12-24.** The devDependencies
+  and the lockfile moved from 11 to 12 together, with the grouped Dependabot
+  update for the peer set. The published range did not change: NestJS 11 stays in
+  it for as long as NestJS patches 11, and the `nestjs-compat` matrix tests
+  `11 floor` and `11 latest` (`^11.0.0`) on every run. On that date 11 had 54% of
+  `@nestjs/core`'s weekly downloads and 12 had 30%
+  (`https://api.npmjs.org/versions/@nestjs%2Fcore/last-week`), so a red 11 leg
+  blocks a release like any other job. The next major follows the same order:
+  widen the published range, test the new end in a leg of its own, and move the
+  default install later, as a separate decision.
 - **Dual CommonJS/ESM publishing is a dated non-goal; revisit in 2027.**
   Every community NestJS library that supports 12 today (nestjs-cls,
   nestjs-pino, the OpenTelemetry and throttler packages) publishes CommonJS
@@ -333,7 +331,13 @@ timers cannot give a multi-instance deployment.
   except webpack's runtime chunk are byte-identical, and with
   `future.faster.ssgWorkerThreads` switched on (it is off here, so Docusaurus
   never loads `tinypool`) the site builds through a `tinypool` 2 worker pool.
-  Drop both overrides once Docusaurus moves to those majors.
+  Drop the overrides once Docusaurus moves to
+  those majors.
+  In 2026-12 `domutils` (fixed in 4.1.0) and `parse5` (fixed in 8.1.1) joined
+  them the same way: cheerio, css-select, htmlparser2 and renderkid ask for
+  `domutils` 2 or 3, and `parse5` 7. With both overridden, and
+  `postcss-selector-parser` at 7.2.1, the built site is byte-identical file by
+  file (nest-native/kafka, 2026-12-24).
 
 - **Strictness scope.** The non-negotiables (100% coverage, complexity ≤ 15,
   the single-runtime-dep rule (`croner` only, §3), isolated major-version
