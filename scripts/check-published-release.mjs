@@ -38,7 +38,11 @@ function verifyRegistryVersion() {
       env: npmEnv(),
     },
   );
-  const registryInfo = JSON.parse(rawOutput);
+  const registryView = JSON.parse(rawOutput);
+  // npm 12 prints the fields inside an array; npm 10 and 11 print them bare.
+  const registryInfo = Array.isArray(registryView)
+    ? registryView[0]
+    : registryView;
 
   if (registryInfo.version !== version) {
     throw new Error(
@@ -69,7 +73,11 @@ function packPublishedArtifact() {
       env: npmEnv(),
     },
   );
-  const [packResult] = JSON.parse(rawOutput);
+  const packOutput = JSON.parse(rawOutput);
+  // npm 12 keys the payload by package name; npm 10 and 11 print an array.
+  const packResult = Array.isArray(packOutput)
+    ? packOutput[0]
+    : packOutput[packageName];
 
   if (!packResult?.filename || !Array.isArray(packResult.files)) {
     throw new Error('npm pack did not return the expected published artifact payload.');
