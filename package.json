@@ -58,7 +58,7 @@
     "@nestjs/platform-express": "^12.7.4",
     "@nestjs/testing": "^12.7.4",
     "@stryker-mutator/core": "^10.2.0",
-    "@types/better-sqlite3": "^7.6.13",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "better-sqlite3": "^13.2.0",
